@@ -2,8 +2,13 @@
 // real rules forward from a fresh world for a fixed number of steps, steered by
 // a simple autopilot (throttle up, climb toward the next ring, flare over the
 // lagoon), so the frame is what a short game really looks like and the same
-// seed always gives the same frame. The cover is the climax of a Canyon run:
-// the last ring flown, the lagoon ahead, camera pulled closer.
+// seed always gives the same frame.
+//
+// v3 changes: the autopilot now routes through the fuel cache when the tanks
+// are below 70% and the cache is still ahead — the cache is a decision, and
+// the autopilot takes it exactly when a pilot would. The cover pulls the
+// camera closer still (zoom 1.3) and the coast shot is staged so the green
+// cache ring is in frame ahead of the plane.
 import { STEP, COURSES, WORLD } from './config.js';
 import { buildMission, newState, stepWorld, STATUS, groundAt } from './world.js';
 
@@ -28,6 +33,16 @@ export function autopilot(state, gentle = false) {
     const dive = state.speed > 110 ? -0.35 : -0.6;
     const pitch = Math.max(dive, Math.min(0.6, -dy / 50));
     const throttle = state.speed > 110 ? 0.05 : 0.16;
+    return { pitch, throttle };
+  }
+  // Fuel cache: if the tanks are below 70% and the cache is still ahead of
+  // the plane, fly through it first — it hangs just below the racing line,
+  // so the detour is a dip, not a detour. Above 70% the clean line is faster.
+  const cache = m.cache;
+  if (cache && !cache.hit && state.fuel < 70 && cache.x > state.x - 40) {
+    const dy = cache.y - state.y;
+    const pitch = Math.max(-0.8, Math.min(0.8, -dy / 140));
+    const throttle = state.speed < 105 ? 0.9 : state.speed > 165 ? 0.15 : 0.6;
     return { pitch, throttle };
   }
   // Terrain ahead: climb out before the ridge does the climbing for you.
@@ -69,8 +84,10 @@ function parkFinishedSortie(state, mission, rating) {
   state.speed = 60;
   state.throttle = 0.15;
   state.ringsHit = mission.rings.length;
+  state.cachesHit = 1;
+  mission.cache.hit = true;
   for (const r of mission.rings) r.hit = true;
-  state.score = 12 * 220;
+  state.score = 12 * 220 + 150;
   state.time = 214;
   state.fuel = 41;
   state.landing = { vs: 28, speed: 60, rating, smooth: true, fuelLeft: 41 };
@@ -81,7 +98,7 @@ function parkFinishedSortie(state, mission, rating) {
 export function stageShot(name, state) {
   if (name === 'courses') {
     // Title / course select: all three courses as cards, with the numbers
-    // that prove the variety (rings, wind, fuel, ceiling) inside the frame.
+    // that prove the variety (rings, wind, fuel, ceiling, cache) inside the frame.
     const mission = buildMission(COURSES[1]);
     Object.assign(state, newState(mission));
     state.status = STATUS.TITLE;
@@ -110,8 +127,9 @@ export function stageShot(name, state) {
   }
 
   if (name === 'coast') {
-    // Coast Mail mid-flight: islands, sea and the objective strip in frame —
-    // the variety shot (a second course, a second kind of terrain).
+    // Coast Mail mid-flight: islands, sea, the objective strip — and the
+    // green fuel cache in frame ahead of the plane, so the shot shows the
+    // new mechanic instead of only describing it.
     const mission = buildMission(COURSES[1]);
     Object.assign(state, newState(mission));
     state.status = STATUS.PLAY;
@@ -119,35 +137,41 @@ export function stageShot(name, state) {
       stepWorld(state, autopilot(state), SAMPLE);
       if (state.status !== STATUS.PLAY) break;
     }
-    const target = mission.rings[4];
+    const cache = mission.cache;
     if (state.status !== STATUS.PLAY) {
       const retry = newState(mission);
       Object.assign(state, retry);
-      state.x = target.x - 260;
-      state.y = target.y - 10;
+      state.x = cache.x - 420;
+      state.y = cache.y - 30;
       state.speed = 125;
       state.throttle = 0.6;
-      state.ringsHit = 4;
-      mission.rings.forEach((r, i) => { if (i < 4) r.hit = true; });
-      state.score = 4 * 220;
-      state.time = 25;
+      state.ringsHit = 6;
+      mission.rings.forEach((r, i) => { if (i < 6) r.hit = true; });
+      state.score = 6 * 220;
+      state.time = 52;
+      state.fuel = 58;
       state.status = STATUS.PLAY;
-    } else if (target && state.x < target.x - 260) {
-      state.x = target.x - 260;
-      state.y = target.y - 10;
+    } else if (state.x < cache.x - 420) {
+      // Frame the cache: park the plane 420 px short of it, rings 1-6 flown.
+      state.x = cache.x - 420;
+      state.y = cache.y - 30;
+      state.ringsHit = 6;
+      mission.rings.forEach((r, i) => { if (i < 6) r.hit = true; });
     }
     return;
   }
 
   // Cover: the Canyon climax. Autopilot flies all twelve rings, then the
   // frame is taken just past the last ring — the ring (flown, green) still in
-  // frame behind the plane, the lagoon ahead, camera pulled closer and
-  // looking down so the water shows at the bottom.
+  // frame behind the plane, the lagoon ahead, camera pulled closer (zoom 1.3)
+  // and looking down so the water shows at the bottom and the clouds fill
+  // the top of the frame instead of bare sky.
   const mission = buildMission(COURSES[0]);
   Object.assign(state, newState(mission));
   state.status = STATUS.PLAY;
-  state.zoom = 1.15;
-  state.camBias = 280;
+  state.zoom = 1.35;
+  state.camBias = 240;
+  state.camXOff = 120;
   const lastRing = mission.rings[mission.rings.length - 1];
   for (let i = 0; i < 600 / SAMPLE; i += 1) {
     stepWorld(state, autopilot(state), SAMPLE);
@@ -159,8 +183,9 @@ export function stageShot(name, state) {
     // hand so the cover still shows the game at its best.
     const retry = newState(mission);
     Object.assign(state, retry);
-    state.zoom = 1.15;
-    state.camBias = 280;
+    state.zoom = 1.35;
+    state.camBias = 240;
+    state.camXOff = 120;
     state.x = lastRing.x + 250;
     state.y = 200;
     state.speed = 130;

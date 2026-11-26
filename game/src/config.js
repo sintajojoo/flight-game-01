@@ -1,10 +1,15 @@
-// Golden-hour seaplane airmail: shared constants and the three courses.
-// One file, one job: every number the game balances lives here, so a reader can
-// retune the whole flight model without touching the physics or the renderer.
+// Golden Hour Mail v3 — shared constants and the three courses.
+// One file, one job: every number the game balances lives here, so a reader
+// can retune the whole flight model without touching the physics or the renderer.
+//
+// v3 adds one thing to v2's model: a fuel cache. Each course hides one green
+// cache ring between rings 6 and 7, slightly off the racing line. Fly through
+// it and the tanks gain 30 fuel — a real choice (detour for fuel, or fly the
+// clean line and land light) that the autopilot only takes when it needs it.
 export const VIEW = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
 
-// Flight model (units are game units; HUD converts to knots / feet).
+// Flight model (units are game units; the HUD converts to knots / feet).
 export const FLIGHT = {
   minSpeed: 38, // below this the wing stops flying
   maxSpeed: 205,
@@ -25,6 +30,8 @@ export const FLIGHT = {
   hardLandingVs: 95, // vertical speed (px/s) above which a touchdown hurts
   perfectVs: 34, // vertical speed at or below this is a "silk" landing
   landSpeedMax: 118, // above this speed the floats skip and it counts as rough
+  cacheFuel: 30, // fuel a cache ring gives when flown through
+  cacheScore: 150, // score for collecting a cache
 };
 
 // The world is a side-scrolling strip; the plane flies left to right.
@@ -84,4 +91,5 @@ export const COURSES = [
 ];
 
 export const RING_RADIUS = 46;
+export const CACHE_RADIUS = 40;
 export const PLANE_START = { x: 120, y: WORLD.waterY - 26 };

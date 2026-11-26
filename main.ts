@@ -1,9 +1,9 @@
-// Golden Hour Mail — a working best-game entry (Node 22, standard library only).
-// The game is this directory's game/ folder: plain static files a desktop browser
-// loads offline (game/index.html and its ES modules, no library, no network
-// request). The program hands it in: it copies game/ and screenshots/ from beside
-// this file to /output and writes /output/dossier.json, the summary the judge
-// reads, with the vendored make.fun library.
+// Golden Hour Mail v3 — a working best-flight-game entry (Node 22, stdlib only).
+// The game is this directory's game/ folder: plain static files a desktop
+// browser loads offline (game/index.html and its ES modules, no library, no
+// network request). This program hands it in: it copies game/ and screenshots/
+// from beside this file to /output and writes /output/dossier.json, the summary
+// the judge reads, with the vendored make.fun library.
 //
 // Serve it locally with a static server over game/, then open the page.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

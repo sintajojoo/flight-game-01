@@ -4,7 +4,6 @@ export function drawPlane(ctx, x, y, pitch, throttle, time) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-pitch * 0.45);
-  ctx.scale(1, 1);
 
   // Prop wash blur + spinning blades (faster with throttle).
   const spin = time * (6 + throttle * 34);

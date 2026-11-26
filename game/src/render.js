@@ -1,6 +1,11 @@
 // The renderer: one job — turn a world state into a golden-hour frame. Sky,
-// sun, parallax ridges, terrain, water, rings, the lagoon, the plane, the HUD
-// and every screen. Nothing here changes the simulation.
+// sun, clouds, birds, parallax ridges, terrain, water, rings, the fuel cache,
+// the lagoon, the plane, the HUD and every screen. Nothing here changes the
+// simulation.
+//
+// v3 vs v2: the sky is no longer empty. A seeded cloud layer (golden-hour
+// puffs, slow parallax) and a few drifting birds fill the top of the frame,
+// which is what the v2 cover was missing — half its height was bare gradient.
 import { VIEW, WORLD, FLIGHT } from './config.js';
 import { drawPlane } from './aircraft.js';
 import { drawHud } from './hud.js';
@@ -40,16 +45,85 @@ function drawRidge(ctx, pts, color) {
   ctx.fill();
 }
 
+// Golden-hour clouds: seeded puffs, fixed per course so the same seed always
+// paints the same sky. Each cloud is a cluster of ellipses, warm-lit below
+// and pink above, drifting almost imperceptibly with time.
+function cloudField(seed) {
+  const rand = mulberry32(seed);
+  const clouds = [];
+  for (let i = 0; i < 15; i += 1) {
+    const puffs = [];
+    const n = 3 + Math.floor(rand() * 3);
+    for (let j = 0; j < n; j += 1) {
+      puffs.push({ dx: (j - n / 2) * 34 + (rand() - 0.5) * 18, dy: (rand() - 0.5) * 14, rx: 26 + rand() * 26, ry: 12 + rand() * 10 });
+    }
+    clouds.push({
+      x: rand() * (VIEW.width + 600),
+      y: 34 + rand() * 260,
+      s: 0.7 + rand() * 0.9,
+      puffs,
+      tint: rand(),
+    });
+  }
+  return clouds;
+}
+
+function drawClouds(ctx, clouds, cam, time) {
+  ctx.save();
+  ctx.translate(-cam.x * 0.08, -cam.y * 0.04);
+  for (const c of clouds) {
+    // A slow drift so a live game breathes; the drift is tiny next to the
+    // frame, so a staged screenshot is stable to the second.
+    const cx = c.x + Math.sin(time * 0.05 + c.y) * 8;
+    const cy = c.y;
+    for (const p of c.puffs) {
+      ctx.fillStyle = c.tint > 0.5 ? 'rgba(255, 183, 138, 0.5)' : 'rgba(232, 146, 164, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx + p.dx * c.s, cy + p.dy * c.s, p.rx * c.s, p.ry * c.s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Sunlit underside: a warm gold stroke under each cloud.
+    ctx.fillStyle = 'rgba(255, 214, 130, 0.35)';
+    for (const p of c.puffs) {
+      ctx.beginPath();
+      ctx.ellipse(cx + p.dx * c.s, cy + p.dy * c.s + p.ry * c.s * 0.55, p.rx * c.s * 0.9, p.ry * c.s * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBirds(ctx, seed, time) {
+  const rand = mulberry32(seed + 77);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(43, 26, 46, 0.85)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i += 1) {
+    const bx = ((rand() * 1200 + time * (6 + i * 2)) % 1400) - 60;
+    const by = 90 + rand() * 160 + Math.sin(time * 0.8 + i * 2) * 8;
+    const flap = Math.sin(time * 6 + i * 3) * 4;
+    ctx.beginPath();
+    ctx.moveTo(bx - 9, by - flap);
+    ctx.quadraticCurveTo(bx, by + 3, bx, by);
+    ctx.quadraticCurveTo(bx, by + 3, bx + 9, by - flap);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let ridgeFar = null;
   let ridgeMid = null;
+  let clouds = null;
   let lastMission = null;
 
   function camera(state) {
     const px = state.x;
     const py = state.y;
-    const camX = Math.max(0, px - 400);
+    // camXOff lets a staged cover sit the plane right of centre (the flown
+    // ring stays in frame behind it) instead of the usual left-third framing.
+    const camX = Math.max(0, px - (400 + (state.camXOff || 0)));
     // camBias lets a staged cover look down more (plane lower in frame, the
     // lagoon water visible at the bottom) instead of centring the plane.
     const camY = Math.max(-230, Math.min(-8, py - (state.camBias || 380)));
@@ -66,6 +140,7 @@ export function createRenderer(canvas) {
       ridgeMid = ridgePoints(m.course.seed + 202, 20, 520, 110, W + 600);
       ridgeFar.forEach((p) => { p.x -= 300; });
       ridgeMid.forEach((p) => { p.x -= 300; });
+      clouds = cloudField(m.course.seed + 303);
       lastMission = m;
     }
     const cam = camera(state);
@@ -95,6 +170,10 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(sunX, sunY, 42, 0, Math.PI * 2);
     ctx.fill();
+
+    // Clouds, then birds — the sky is a place now, not a gradient.
+    drawClouds(ctx, clouds, cam, time);
+    drawBirds(ctx, m.course.seed, time);
 
     // Parallax ridges (far, then mid).
     ctx.save();
@@ -188,6 +267,54 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
 
+    // Fuel cache: one green ring per course, glowing teal with a fuel-drop
+    // glyph and a FUEL +30 label, so it reads as a pickup at a glance and
+    // cannot be mistaken for a golden ring. Collected, it goes quiet green.
+    const cache = m.cache;
+    if (cache) {
+      ctx.save();
+      ctx.translate(cache.x, cache.y);
+      if (cache.hit) {
+        ctx.strokeStyle = 'rgba(127, 212, 168, 0.6)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, cache.r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const pulse = 1 + Math.sin(time * 3 + cache.x) * 0.07;
+        ctx.shadowColor = '#4de8b0';
+        ctx.shadowBlur = 24;
+        ctx.strokeStyle = '#4de8b0';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, cache.r * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#d2fff0';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, cache.r * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        // Fuel drop glyph.
+        ctx.fillStyle = '#d2fff0';
+        ctx.beginPath();
+        ctx.moveTo(0, -16);
+        ctx.quadraticCurveTo(11, 0, 11, 6);
+        ctx.quadraticCurveTo(11, 15, 0, 15);
+        ctx.quadraticCurveTo(-11, 15, -11, 6);
+        ctx.quadraticCurveTo(-11, 0, 0, -16);
+        ctx.closePath();
+        ctx.fill();
+        // Label above the ring.
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#4de8b0';
+        ctx.fillText('FUEL +30', 0, -cache.r - 10);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
+    }
+
     // Rings: gold, glowing; collected ones go quiet and green.
     for (const ring of m.rings) {
       ctx.save();
@@ -272,7 +399,7 @@ export function createRenderer(canvas) {
     ctx.fillText('A seaplane airmail run — twelve golden rings, then a rated landing.', VIEW.width / 2, 154);
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillText('3 COURSES  ·  36 GOLDEN RINGS  ·  3 LAGOONS  ·  FUEL & HULL STAKES  ·  LANDINGS RATED S / A / B / C', VIEW.width / 2, 190);
+    ctx.fillText('3 COURSES  ·  36 GOLDEN RINGS  ·  3 FUEL CACHES  ·  FUEL & HULL STAKES  ·  LANDINGS RATED S / A / B / C', VIEW.width / 2, 190);
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#cbb98f';
     ctx.fillText('Fly with W/S or ↑/↓ to climb and dive · A/D or ←/→ throttle · P pause · R retry · Mouse: click a course', VIEW.width / 2, 218);
@@ -298,9 +425,12 @@ export function createRenderer(canvas) {
       ctx.fillStyle = '#cbb98f';
       ctx.font = '15px sans-serif';
       wrapText(ctx, c.brief, x + cw / 2, 424, cw - 36, 19);
+      ctx.fillStyle = '#4de8b0';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(`1 FUEL CACHE · +30 FUEL`, x + cw / 2, 468);
       ctx.fillStyle = '#7fd4a8';
       ctx.font = 'bold 14px sans-serif';
-      ctx.fillText(`${c.rings} RINGS · FUEL ×${c.fuelMul} · CEILING ${c.ceiling} FT`, x + cw / 2, 488);
+      ctx.fillText(`${c.rings} RINGS · FUEL ×${c.fuelMul} · CEILING ${c.ceiling} FT`, x + cw / 2, 492);
     });
     ctx.fillStyle = '#f0e6d2';
     ctx.font = '15px sans-serif';
@@ -324,9 +454,12 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#cbb98f';
     ctx.fillText('W/S climb & dive · A/D throttle · P pause', 640, 400);
     ctx.fillText('Through every ring, then put her down gently in the lagoon.', 640, 428);
+    ctx.fillStyle = '#4de8b0';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText('Green ring past ring 6: a fuel cache, +30 fuel.', 640, 452);
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('PRESS SPACE OR CLICK TO TAKE OFF', 640, 470);
+    ctx.fillText('PRESS SPACE OR CLICK TO TAKE OFF', 640, 482);
     ctx.textAlign = 'left';
   }
 
@@ -346,18 +479,19 @@ export function createRenderer(canvas) {
     ctx.font = '16px sans-serif';
     const rows = [
       `Rings flown: ${state.ringsHit} / ${state.mission.rings.length}`,
+      `Fuel caches: ${state.cachesHit} / 1`,
       `Time: ${Math.floor(state.time / 60)}:${String(Math.floor(state.time % 60)).padStart(2, '0')}`,
       `Fuel left: ${L.fuelLeft}%`,
       `Touchdown: ${L.vs} px/s vertical`,
       `Score: ${state.score}`,
     ];
-    rows.forEach((r, i) => ctx.fillText(r, 640, 362 + i * 28));
+    rows.forEach((r, i) => ctx.fillText(r, 640, 360 + i * 26));
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 15px sans-serif';
-    ctx.fillText(`${state.mission.course.name.toUpperCase()} · ${state.mission.course.difficulty}`, 640, 510);
+    ctx.fillText(`${state.mission.course.name.toUpperCase()} · ${state.mission.course.difficulty}`, 640, 522);
     ctx.fillStyle = '#cbb98f';
     ctx.font = '15px sans-serif';
-    ctx.fillText('R — fly again · T — choose another course', 640, 536);
+    ctx.fillText('R — fly again · T — choose another course', 640, 546);
     ctx.textAlign = 'left';
   }
 

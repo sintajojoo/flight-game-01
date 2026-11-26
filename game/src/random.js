@@ -1,5 +1,6 @@
-// Seeded random numbers (mulberry32): one job — make every course, gust and ring
-// layout reproducible from a seed, so the same seed always builds the same sky.
+// Seeded random numbers (mulberry32): one job — make every course, gust and
+// ring layout reproducible from a seed, so the same seed always builds the
+// same sky, the same terrain and the same clouds.
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function next() {

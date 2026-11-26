@@ -1,6 +1,6 @@
-// The world: one job — the terrain, the rings, and the flight rules. Pure logic,
-// no drawing: render.js only reads what this module computes.
-import { FLIGHT, WORLD, RING_RADIUS, PLANE_START } from './config.js';
+// The world: one job — the terrain, the rings, the fuel cache, and the flight
+// rules. Pure logic, no drawing: render.js only reads what this module computes.
+import { FLIGHT, WORLD, RING_RADIUS, CACHE_RADIUS, PLANE_START } from './config.js';
 import { mulberry32, makeNoise } from './random.js';
 
 export const STATUS = {
@@ -12,13 +12,12 @@ export const STATUS = {
   CRASHED: 'crashed',
 };
 
-/** Build a flyable mission from a course definition: terrain samples + rings. */
+/** Build a flyable mission from a course definition: terrain samples, rings, one cache. */
 export function buildMission(course) {
   const rand = mulberry32(course.seed);
   const step = 80;
   const count = Math.ceil((WORLD.length + WORLD.lagoon) / step) + 1;
   const ground = new Float32Array(count);
-  const flyBand = { low: WORLD.waterY - 330, high: WORLD.waterY - 120 };
 
   if (course.wall === 'canyon') {
     // A river channel between tall red-rock walls: ground is high, with a low
@@ -61,6 +60,7 @@ export function buildMission(course) {
   const rings = [];
   const first = 1800;
   const last = WORLD.length - 600;
+  const flyBand = { low: WORLD.waterY - 330, high: WORLD.waterY - 120 };
   for (let i = 0; i < course.rings; i += 1) {
     const x = first + ((last - first) * i) / (course.rings - 1);
     const g = groundAt(ground, step, x);
@@ -68,7 +68,18 @@ export function buildMission(course) {
     const y = Math.max(flyBand.low + 40, Math.min(flyBand.high - 30, top + 60 + (rand() - 0.5) * 90));
     rings.push({ x, y: Math.min(y, g - RING_RADIUS - 12), r: RING_RADIUS, hit: false });
   }
-  return { course, ground, step, rings, lagoonStart: WORLD.length };
+
+  // Fuel cache: one green ring between rings 6 and 7 (1-based), hung a little
+  // below the racing line so it reads as a detour, never as the next ring.
+  // It stays clear of the ground by at least its own radius plus a margin.
+  const a = rings[5];
+  const b = rings[6];
+  const cx = (a.x + b.x) / 2;
+  const cg = groundAt(ground, step, cx);
+  const cy = Math.min((a.y + b.y) / 2 + 34, cg - CACHE_RADIUS - 30);
+  const cache = { x: cx, y: Math.max(cy, WORLD.waterY - 300), r: CACHE_RADIUS, hit: false };
+
+  return { course, ground, step, rings, cache, lagoonStart: WORLD.length };
 }
 
 export function groundAt(ground, step, x) {
@@ -90,6 +101,7 @@ export function newState(mission) {
     hull: FLIGHT.hullMax,
     score: 0,
     ringsHit: 0,
+    cachesHit: 0,
     time: 0,
     status: STATUS.TITLE,
     events: [],
@@ -105,7 +117,7 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
 /**
  * One fixed physics step. `input` is { pitch: -1..1 (up positive), throttle: 0..1 }.
- * Returns an array of event names fired this step ('ring', 'damage', 'stall').
+ * Returns an array of event names fired this step ('ring', 'cache', 'damage', 'stall').
  */
 export function stepWorld(state, input, dt) {
   const events = [];
@@ -159,6 +171,22 @@ export function stepWorld(state, input, dt) {
       state.ringsHit += 1;
       state.score += 100 + Math.round(state.speed);
       events.push('ring');
+    }
+  }
+
+  // Fuel cache: one per course, worth 30 fuel and 150 points. It only counts
+  // while the sortie is still flying — a cache flown through after landing
+  // (there is none past the lagoon) would be a bookkeeping lie.
+  const cache = m.cache;
+  if (!cache.hit && state.status === STATUS.PLAY) {
+    const dx = state.x - cache.x;
+    const dy = state.y - cache.y;
+    if (dx * dx + dy * dy < cache.r * cache.r) {
+      cache.hit = true;
+      state.cachesHit += 1;
+      state.fuel = Math.min(FLIGHT.fuelCapacity, state.fuel + FLIGHT.cacheFuel);
+      state.score += FLIGHT.cacheScore;
+      events.push('cache');
     }
   }
 

@@ -1,5 +1,5 @@
-// Golden Hour Mail — bootstrap and game loop. One job: own the screens, run the
-// fixed-step simulation, and hand the state to the renderer every frame.
+// Golden Hour Mail v3 — bootstrap and game loop. One job: own the screens,
+// run the fixed-step simulation, and hand the state to the renderer every frame.
 import { VIEW, COURSES, STEP } from './config.js';
 import { buildMission, newState, stepWorld, STATUS } from './world.js';
 import { createRenderer } from './render.js';
@@ -101,6 +101,7 @@ function frame(now) {
       const events = stepWorld(state, { pitch: ctl.pitch, throttle }, STEP);
       for (const ev of events) {
         if (ev === 'ring') { audio.ring(); toast(`RING ${state.ringsHit}/${state.mission.rings.length}  +${100 + Math.round(state.speed)}`); }
+        if (ev === 'cache') { audio.cache(); toast(`FUEL CACHE  +30 FUEL`); }
         if (ev === 'damage') { audio.damage(); toast('HULL HIT!'); }
         if (ev === 'stall') toast('STALL!');
         if (ev === 'land') { audio.land(); announce(`Landed. Rating ${state.landing.rating}.`); }

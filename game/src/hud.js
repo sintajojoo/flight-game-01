@@ -1,5 +1,7 @@
 // The HUD: one job — every gauge and readout the pilot flies by. Dials with
 // needles (not plain text) so the instruments look flown, not drawn.
+// v3: the objective strip also names the fuel cache while it is still ahead,
+// so a still frame always shows the new mechanic in play.
 import { FLIGHT } from './config.js';
 
 function dial(ctx, cx, cy, r, label, value, max, unit, accent) {
@@ -103,18 +105,25 @@ export function drawHud(ctx, state) {
 
   // Objective strip (always on): the mission and the next goal, so every
   // frame of play states what winning takes — rings first, lagoon last.
+  // While the fuel cache is still ahead, it is named here too.
   ctx.fillStyle = 'rgba(16, 12, 26, 0.6)';
   ctx.fillRect(0, 44, W, 26);
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 13px sans-serif';
   ctx.fillText('DELIVER THE MAIL — FLY 12 RINGS, THEN LAND IN THE LAGOON', 16, 62);
   const nextRing = st.mission.rings.find((r) => !r.hit);
+  const cache = st.mission.cache;
   ctx.fillStyle = '#f0e6d2';
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'right';
-  const nextText = nextRing
-    ? `NEXT: RING ${st.ringsHit + 1} · ${Math.max(0, Math.round((nextRing.x - st.x) / 40))}m`
-    : 'ALL RINGS FLOWN — HEAD FOR THE LAGOON';
+  let nextText;
+  if (!cache.hit && cache.x > st.x - 50 && (!nextRing || cache.x < nextRing.x + 400)) {
+    nextText = `FUEL CACHE AHEAD · ${Math.max(0, Math.round((cache.x - st.x) / 40))}m · +30 FUEL`;
+  } else if (nextRing) {
+    nextText = `NEXT: RING ${st.ringsHit + 1} · ${Math.max(0, Math.round((nextRing.x - st.x) / 40))}m`;
+  } else {
+    nextText = 'ALL RINGS FLOWN — HEAD FOR THE LAGOON';
+  }
   ctx.fillText(nextText, W - 16, 62);
   ctx.textAlign = 'left';
 
