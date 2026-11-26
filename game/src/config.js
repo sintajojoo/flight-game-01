@@ -1,0 +1,81 @@
+// Golden-hour seaplane airmail: shared constants and the three courses.
+// One file, one job: every number the game balances lives here, so a reader can
+// retune the whole flight model without touching the physics or the renderer.
+export const VIEW = { width: 1280, height: 720 };
+export const STEP = 1 / 60;
+
+// Flight model (units are game units; HUD converts to knots / feet).
+export const FLIGHT = {
+  minSpeed: 38, // below this the wing stops flying
+  maxSpeed: 205,
+  stallSpeed: 62, // climbing below this drops the nose
+  climbRate: 150, // px/s at full pitch up, before the speed penalty
+  sinkRate: 118, // px/s at full pitch down
+  accel: 46, // px/s^2 at full throttle
+  drag: 0.055, // quadratic-ish drag, per speed unit
+  turnPenalty: 0.32, // climbing bleeds this much speed per pitch unit
+  gustStrength: 26, // coast-course wind, px/s
+  thinAirFuel: 1.35, // summit-course fuel multiplier
+  fuelCapacity: 100,
+  fuelBurnBase: 0.22, // %/s at idle
+  fuelBurnThrottle: 1.05, // %/s at full throttle (x thinAirFuel on summit)
+  hullMax: 100,
+  terrainHitDamage: 26,
+  hardLandingDamage: 30,
+  hardLandingVs: 95, // vertical speed (px/s) above which a touchdown hurts
+  perfectVs: 34, // vertical speed at or below this is a "silk" landing
+  landSpeedMax: 118, // above this speed the floats skip and it counts as rough
+};
+
+// The world is a side-scrolling strip; the plane flies left to right.
+export const WORLD = {
+  length: 9200, // px of flyable course, then the landing lagoon
+  lagoon: 1500, // px of flat water runway at the end
+  waterY: 596, // y of the water surface at the start lagoon
+  groundClear: 8, // px the floats may dip below waterY on a good landing
+};
+
+export const COURSES = [
+  {
+    id: 'canyon',
+    name: 'Canyon Run',
+    tagline: 'Twelve low rings through a narrow red-rock canyon.',
+    seed: 11,
+    rings: 12,
+    wind: 0,
+    fuelMul: 1.0,
+    wall: 'canyon', // tall rock walls, low ceiling
+    ceiling: 430,
+    brief:
+      'Thread the canyon low and slow. Rings hang just above the river; clip a wall and the hull pays for it.',
+  },
+  {
+    id: 'coast',
+    name: 'Coast Mail',
+    tagline: 'Island hops down the Saltmire coast in a crosswind.',
+    seed: 23,
+    rings: 12,
+    wind: 1,
+    fuelMul: 1.0,
+    wall: 'islands', // scattered islands rising from the sea
+    ceiling: 470,
+    brief:
+      'Hop the islands by beacon light. The sea breeze pushes you sideways — hold your line through each ring.',
+  },
+  {
+    id: 'summit',
+    name: 'Summit Post',
+    tagline: 'Thin air over the high peaks to the mountain lake.',
+    seed: 37,
+    rings: 12,
+    wind: 0,
+    fuelMul: 1.35,
+    wall: 'peaks', // high mountain ridges, high rings
+    ceiling: 520,
+    brief:
+      'Climb high and stay there. Thin air drinks fuel, so fly clean and fast — the lake is a long way off.',
+  },
+];
+
+export const RING_RADIUS = 46;
+export const PLANE_START = { x: 120, y: WORLD.waterY - 26 };
