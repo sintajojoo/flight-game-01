@@ -1,11 +1,13 @@
-// Golden Hour Mail v3 — shared constants and the three courses.
+// Golden Hour Mail v4 — shared constants and the three courses.
 // One file, one job: every number the game balances lives here, so a reader
 // can retune the whole flight model without touching the physics or the renderer.
 //
-// v3 adds one thing to v2's model: a fuel cache. Each course hides one green
+// v3 added one thing to v2's model: a fuel cache. Each course hides one green
 // cache ring between rings 6 and 7, slightly off the racing line. Fly through
 // it and the tanks gain 30 fuel — a real choice (detour for fuel, or fly the
-// clean line and land light) that the autopilot only takes when it needs it.
+// clean line and land light) that the autopilot takes once ring 6 is flown.
+// v4 changes no number here: the fixes live in world.js (cache placement)
+// and shots.js (autopilot routing and terrain look-ahead).
 export const VIEW = { width: 1280, height: 720 };
 export const STEP = 1 / 60;
 

@@ -72,12 +72,19 @@ export function buildMission(course) {
   // Fuel cache: one green ring between rings 6 and 7 (1-based), hung a little
   // below the racing line so it reads as a detour, never as the next ring.
   // It stays clear of the ground by at least its own radius plus a margin.
+  // v4 fix: the old formula's Math.max(cy, waterY - 300) floor pushed the
+  // Canyon cache to y=296 while the canyon wall there stands at y~270 —
+  // the ring hung inside the rock, uncollectable without a hull hit (the
+  // plane passed it at 70.5% fuel, so the fuel rule took the blame instead).
+  // The centre is now clamped to stay above the ground line, so every
+  // course's cache is reachable from the air.
   const a = rings[5];
   const b = rings[6];
   const cx = (a.x + b.x) / 2;
   const cg = groundAt(ground, step, cx);
-  const cy = Math.min((a.y + b.y) / 2 + 34, cg - CACHE_RADIUS - 30);
-  const cache = { x: cx, y: Math.max(cy, WORLD.waterY - 300), r: CACHE_RADIUS, hit: false };
+  let cy = Math.min((a.y + b.y) / 2 + 34, cg - CACHE_RADIUS - 30);
+  cy = Math.min(cy, cg - CACHE_RADIUS - 12);
+  const cache = { x: cx, y: cy, r: CACHE_RADIUS, hit: false };
 
   return { course, ground, step, rings, cache, lagoonStart: WORLD.length };
 }

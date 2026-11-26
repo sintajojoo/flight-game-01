@@ -6,6 +6,12 @@
 // v3 vs v2: the sky is no longer empty. A seeded cloud layer (golden-hour
 // puffs, slow parallax) and a few drifting birds fill the top of the frame,
 // which is what the v2 cover was missing — half its height was bare gradient.
+// v4: the canyon wall in the cover's left third is no longer a black cut-out.
+// The terrain is a warm vertical gradient instead of a flat fill, the crest
+// carries a soft sunlit under-glow beneath its crisp rim, and the staged
+// cover (zoomed camera only) gets a wash of reflected lagoon light on the
+// left wall. The framing does not move: the flown ring and the plane stay
+// exactly where v3 put them.
 import { VIEW, WORLD, FLIGHT } from './config.js';
 import { drawPlane } from './aircraft.js';
 import { drawHud } from './hud.js';
@@ -204,6 +210,9 @@ export function createRenderer(canvas) {
     // Terrain (the course ground), dark silhouette with a sunlit rim. The
     // fill stops at the waterline — below it the sea shows, so islands read
     // as islands instead of the whole bottom going black.
+    // v4: the fill is a warm vertical gradient (plum crest, near-black base)
+    // instead of one flat near-black, so a tall canyon wall reads as rock in
+    // low sun rather than a black cut-out.
     ctx.save();
     ctx.translate(-cam.x, -cam.y);
     ctx.beginPath();
@@ -215,8 +224,22 @@ export function createRenderer(canvas) {
     }
     ctx.lineTo(endX, WORLD.waterY + 2);
     ctx.closePath();
-    ctx.fillStyle = '#241226';
+    const tg = ctx.createLinearGradient(0, cam.y - 120, 0, WORLD.waterY);
+    tg.addColorStop(0, '#38203e');
+    tg.addColorStop(0.6, '#281428');
+    tg.addColorStop(1, '#1d0f20');
+    ctx.fillStyle = tg;
     ctx.fill();
+    // Sunlit rim: a soft wide under-glow first, then the crisp rim line.
+    ctx.strokeStyle = 'rgba(255, 154, 92, 0.22)';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    for (let x = startX; x <= endX; x += 20) {
+      const y = groundAt(m.ground, m.step, x);
+      if (x === startX) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
     ctx.strokeStyle = 'rgba(255, 154, 92, 0.8)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -226,6 +249,21 @@ export function createRenderer(canvas) {
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+
+    // Cover only: golden bounce light on the left wall. The staged cover
+    // sits the plane right of centre, so the left third is canyon wall in
+    // shadow — a soft wash of reflected lagoon light lifts it without moving
+    // the frame, the ring or the plane. World coords, so it tracks the wall.
+    if (z > 1) {
+      const gx = cam.x + 210;
+      const gy = 430;
+      const bounce = ctx.createRadialGradient(gx, gy, 20, gx, gy, 430);
+      bounce.addColorStop(0, 'rgba(255, 170, 90, 0.24)');
+      bounce.addColorStop(0.55, 'rgba(255, 150, 70, 0.12)');
+      bounce.addColorStop(1, 'rgba(255, 150, 70, 0)');
+      ctx.fillStyle = bounce;
+      ctx.fillRect(gx - 430, gy - 430, 860, 860);
+    }
 
     // Beach rim: where the ground meets the water, a sand edge — islands get
     // a shoreline and the lagoon shores read as coastline, not black cut-out.

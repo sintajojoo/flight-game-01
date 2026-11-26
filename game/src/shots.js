@@ -4,11 +4,18 @@
 // lagoon), so the frame is what a short game really looks like and the same
 // seed always gives the same frame.
 //
-// v3 changes: the autopilot now routes through the fuel cache when the tanks
-// are below 70% and the cache is still ahead — the cache is a decision, and
-// the autopilot takes it exactly when a pilot would. The cover pulls the
-// camera closer still (zoom 1.3) and the coast shot is staged so the green
-// cache ring is in frame ahead of the plane.
+// v4 changes (measured, not guessed — each one was a traced failure in v3):
+// - The autopilot now routes through the fuel cache once ring 6 is flown and
+//   the cache is still ahead. The old fuel rule (< 70%) never fired on
+//   Canyon (70.5% at the cache) or Coast (80.3%), so the mechanic was only
+//   ever proven on Summit; and the Canyon cache itself hung inside the rock
+//   (fixed in world.js), so even the fuel rule could not have collected it.
+// - The terrain safety net no longer fires on a static 55 px margin 260 px
+//   ahead: it projects the plane's current descent to the next ring and only
+//   climbs if the floats would actually meet the ground there, plus an
+//   emergency floor for the ground directly below. The old net yanked the
+//   plane up 100 px before Coast ring 8 for an island it was already
+//   clearing by 44 px — that is the whole of the 11/12.
 import { STEP, COURSES, WORLD } from './config.js';
 import { buildMission, newState, stepWorld, STATUS, groundAt } from './world.js';
 
@@ -35,21 +42,30 @@ export function autopilot(state, gentle = false) {
     const throttle = state.speed > 110 ? 0.05 : 0.16;
     return { pitch, throttle };
   }
-  // Fuel cache: if the tanks are below 70% and the cache is still ahead of
-  // the plane, fly through it first — it hangs just below the racing line,
-  // so the detour is a dip, not a detour. Above 70% the clean line is faster.
+  // Fuel cache: once ring 6 is flown and the cache is still ahead, fly
+  // through it first — it hangs just off the racing line between rings 6
+  // and 7, so the detour is a dip, not a detour. The cache is a pickup on
+  // the racing line, not a fuel emergency: the old < 70% rule left it
+  // unflown on two of three courses.
   const cache = m.cache;
-  if (cache && !cache.hit && state.fuel < 70 && cache.x > state.x - 40) {
+  if (cache && !cache.hit && state.ringsHit >= 6 && cache.x > state.x - 40) {
     const dy = cache.y - state.y;
     const pitch = Math.max(-0.8, Math.min(0.8, -dy / 140));
     const throttle = state.speed < 105 ? 0.9 : state.speed > 165 ? 0.15 : 0.6;
     return { pitch, throttle };
   }
-  // Terrain ahead: climb out before the ridge does the climbing for you.
-  // Only a safety net — rings sit ~58px above the ground, so aiming at a ring
-  // already keeps the plane clear.
-  const groundAhead = groundAt(m.ground, m.step, state.x + 260);
-  if (state.y > groundAhead - 55) {
+  // Terrain ahead: climb out only if the current descent would put the
+  // floats into the ground before the next ring — a level flight with
+  // clearance is not a crash, and a ridge past the ring must not yank the
+  // plane off its line. Look ahead only as far as the next ring. Emergency
+  // floor: if the floats are already within 20 px of the ground directly
+  // below (past the departure lagoon), climb regardless.
+  const lookX = next ? Math.min(state.x + 260, next.x) : state.x + 260;
+  const groundAhead = groundAt(m.ground, m.step, lookX);
+  const tAhead = Math.max(0.2, (lookX - state.x) / Math.max(60, state.speed));
+  const projY = state.y + Math.max(0, state.vy) * tAhead;
+  const groundBelow = groundAt(m.ground, m.step, state.x);
+  if (projY + 14 > groundAhead - 25 || (state.x >= 1500 && state.y + 14 > groundBelow - 20)) {
     return { pitch: 0.85, throttle: 0.9 };
   }
   if (!next) {
@@ -163,7 +179,7 @@ export function stageShot(name, state) {
 
   // Cover: the Canyon climax. Autopilot flies all twelve rings, then the
   // frame is taken just past the last ring — the ring (flown, green) still in
-  // frame behind the plane, the lagoon ahead, camera pulled closer (zoom 1.3)
+  // frame behind the plane, the lagoon ahead, camera pulled closer (zoom 1.35)
   // and looking down so the water shows at the bottom and the clouds fill
   // the top of the frame instead of bare sky.
   const mission = buildMission(COURSES[0]);

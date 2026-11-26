@@ -1,4 +1,4 @@
-// Golden Hour Mail v3 — bootstrap and game loop. One job: own the screens,
+// Golden Hour Mail v4 — bootstrap and game loop. One job: own the screens,
 // run the fixed-step simulation, and hand the state to the renderer every frame.
 import { VIEW, COURSES, STEP } from './config.js';
 import { buildMission, newState, stepWorld, STATUS } from './world.js';
