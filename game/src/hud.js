@@ -68,8 +68,12 @@ function bar(ctx, x, y, w, h, label, frac, color, text) {
   ctx.fillStyle = '#f0e6d2';
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'left';
+  ctx.strokeStyle = 'rgba(16, 12, 26, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.strokeText(label, x + 8, y + h / 2 + 4);
   ctx.fillText(label, x + 8, y + h / 2 + 4);
   ctx.textAlign = 'right';
+  ctx.strokeText(text, x + w - 8, y + h / 2 + 4);
   ctx.fillText(text, x + w - 8, y + h / 2 + 4);
   ctx.textAlign = 'left';
 }
@@ -97,6 +101,23 @@ export function drawHud(ctx, state) {
   ctx.fillText(`TIME ${timeText}`, W - 16, 28);
   ctx.textAlign = 'left';
 
+  // Objective strip (always on): the mission and the next goal, so every
+  // frame of play states what winning takes — rings first, lagoon last.
+  ctx.fillStyle = 'rgba(16, 12, 26, 0.6)';
+  ctx.fillRect(0, 44, W, 26);
+  ctx.fillStyle = '#ffd76a';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('DELIVER THE MAIL — FLY 12 RINGS, THEN LAND IN THE LAGOON', 16, 62);
+  const nextRing = st.mission.rings.find((r) => !r.hit);
+  ctx.fillStyle = '#f0e6d2';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'right';
+  const nextText = nextRing
+    ? `NEXT: RING ${st.ringsHit + 1} · ${Math.max(0, Math.round((nextRing.x - st.x) / 40))}m`
+    : 'ALL RINGS FLOWN — HEAD FOR THE LAGOON';
+  ctx.fillText(nextText, W - 16, 62);
+  ctx.textAlign = 'left';
+
   // Dials, bottom left: airspeed (knots) and altitude (feet).
   const knots = st.speed * 1.05;
   const feet = Math.max(0, (596 - st.y) * 4.2);
@@ -115,24 +136,27 @@ export function drawHud(ctx, state) {
   ctx.fillText(`HDG ${String(heading).padStart(3, '0')}°`, W / 2, H - 30);
   ctx.textAlign = 'left';
 
-  // Fuel + hull bars, bottom right.
+  // Fuel + hull bars, bottom right — lifted off the frame edge with room to
+  // breathe (v1 parked the throttle bar 18 px from the bottom and it read as
+  // clipped). All three rows share the same bar so the labels stay legible.
   const fuelColor = st.fuel > 30 ? '#7fd4a8' : st.fuel > 15 ? '#f6b73c' : '#ff6b5e';
   const hullColor = st.hull > 50 ? '#7fd4a8' : st.hull > 25 ? '#f6b73c' : '#ff6b5e';
-  bar(ctx, W - 250, H - 108, 234, 24, 'FUEL', st.fuel / FLIGHT.fuelCapacity, fuelColor, `${Math.round(st.fuel)}%`);
-  bar(ctx, W - 250, H - 76, 234, 24, 'HULL', st.hull / FLIGHT.hullMax, hullColor, `${Math.round(st.hull)}%`);
+  bar(ctx, W - 250, H - 118, 234, 24, 'FUEL', st.fuel / FLIGHT.fuelCapacity, fuelColor, `${Math.round(st.fuel)}%`);
+  bar(ctx, W - 250, H - 86, 234, 24, 'HULL', st.hull / FLIGHT.hullMax, hullColor, `${Math.round(st.hull)}%`);
+  bar(ctx, W - 250, H - 54, 234, 24, 'THR', st.throttle, '#ffd76a', `${Math.round(st.throttle * 100)}%`);
 
-  // Throttle lever, bottom right corner.
+  // Control legend, bottom centre above the heading tape: one line on a dark
+  // pill, so a still frame always shows how the game is played.
+  const legend = 'W/S CLIMB & DIVE  ·  A/D THROTTLE  ·  P PAUSE  ·  R RETRY';
+  ctx.font = '12px sans-serif';
+  const lw = ctx.measureText(legend).width;
   ctx.fillStyle = 'rgba(16, 12, 26, 0.72)';
   ctx.beginPath();
-  ctx.roundRect(W - 250, H - 44, 234, 26, 6);
+  ctx.roundRect(W / 2 - lw / 2 - 14, H - 80, lw + 28, 22, 6);
   ctx.fill();
-  ctx.fillStyle = '#ffd76a';
-  ctx.fillRect(W - 247, H - 36, 228 * st.throttle, 10);
-  ctx.fillStyle = '#f0e6d2';
-  ctx.font = 'bold 11px sans-serif';
-  ctx.fillText('THR', W - 242, H - 20);
-  ctx.textAlign = 'right';
-  ctx.fillText(`${Math.round(st.throttle * 100)}%`, W - 22, H - 20);
+  ctx.fillStyle = 'rgba(240, 230, 210, 0.85)';
+  ctx.textAlign = 'center';
+  ctx.fillText(legend, W / 2, H - 64);
   ctx.textAlign = 'left';
 
   // Warnings.

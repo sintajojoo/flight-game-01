@@ -29,7 +29,12 @@ export function buildMission(course) {
       const x = i * step;
       if (x < 1500 || x > WORLD.length - 300) { ground[i] = WORLD.waterY + 6; continue; } // lagoons + takeoff bay
       const t = (x - 1500) / (WORLD.length - 1800);
-      ground[i] = WORLD.waterY - walls(x / (WORLD.length + WORLD.lagoon)) + trough(x / 9000) * Math.sin(t * Math.PI);
+      // The canyon mouth: walls taper down over the last stretch so the river
+      // opens onto the landing lagoon — the course ends in the open, not in a
+      // blind wall, and the last rings ride the descent to the water.
+      const taper = x > 7600 ? Math.max(0.22, 1 - (x - 7600) / 1500) : 1;
+      const wallH = walls(x / (WORLD.length + WORLD.lagoon)) - trough(x / 9000) * Math.sin(t * Math.PI);
+      ground[i] = WORLD.waterY - wallH * taper;
     }
   } else if (course.wall === 'islands') {
     // Mostly open sea; islands poke up at random spots.

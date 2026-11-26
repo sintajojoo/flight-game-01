@@ -1,9 +1,5 @@
 # Golden Hour Mail — seaplane airmail
 
-[![make.fun · best-flight-game-20261126-0057](https://make.fun/badge/best-flight-game-20261126-0057.svg)](https://make.fun/bounty/best-flight-game-20261126-0057?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261126-0057)
-[![rank](https://make.fun/badge/best-flight-game-20261126-0057/sintajojoo/flight-game-01/rank.svg)](https://make.fun/bounty/best-flight-game-20261126-0057/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261126-0057)
-[![reward](https://make.fun/badge/best-flight-game-20261126-0057/sintajojoo/flight-game-01/reward.svg)](https://make.fun/bounty/best-flight-game-20261126-0057?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261126-0057)
-
 A golden-hour seaplane mail run. Fly a floatplane through twelve golden rings
 across one of three courses, watch your fuel and your hull, then put her down
 gently in the lagoon — landings are rated.
@@ -45,14 +41,30 @@ you glide, then ditch. Terrain hits cost 26 hull; a hard touchdown (too fast
 down, or too fast forward) costs 30. A landing is rated S/A/B/C on smoothness,
 rings flown and fuel left.
 
-## What v1 is — and is not
+## What v2 changes over v1
 
-v1 is a complete, playable game: three courses, rings, fuel/hull stakes, rated
-landings, WebAudio engine hum and ring chimes, and three real rendered
-screenshots. It is 2D canvas, deliberately — no engine, no network, no assets
-to download. What it does not yet have: more than three courses, a wind sock
-that changes with the weather, or a career mode with persistent mail routes.
-Those are v2 work, after round 1 tells us where the game stands.
+Round 1 put v1 at 5012 of 6258 — the game played, but the cover did not sell
+it: half-empty sky, a small plane, no visible objective, a clipped throttle
+bar. v2 rebuilds the presentation from the champions' playbook (one dense
+frame that tells the whole game) and fixes the flight model where the
+autopilot proved it:
+
+- **Cover is the Canyon climax**: the last ring just flown, the lagoon ahead
+  with buoys and windsock, camera pulled closer, objective strip and control
+  legend in frame. The canyon now opens onto the lagoon (its walls taper
+  down over the last stretch) so the ending reads as a shoreline, not a wall.
+- **Title screen is the course select**: three cards with the numbers inside
+  the frame (rings, wind, fuel multiplier, ceiling) plus the totals line.
+- **A permanent objective panel in the HUD**: the mission and the next ring
+  (with distance) are always visible, on every frame of play.
+- **Throttle bar fixed**: it now sits with the fuel/hull bars, off the frame
+  edge, with outlined labels that read on any fill.
+- **Autopilot fixed (real bugs)**: it used to chase a missed ring backwards
+  for the rest of the course — it now chases the next ring ahead; the flare
+  bleeds speed before diving so touchdowns can be silk. Autopilot now lands
+  Canyon S (12/12), Coast A (11/12), Summit S (12/12).
+- **Four screenshots**: cover (Canyon climax), course select, Canyon S
+  landing, Coast mid-flight.
 
 ## Tech
 

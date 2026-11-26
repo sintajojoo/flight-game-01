@@ -46,8 +46,10 @@ export const COURSES = [
     fuelMul: 1.0,
     wall: 'canyon', // tall rock walls, low ceiling
     ceiling: 430,
+    difficulty: 'LOW & TIGHT',
+    windLabel: 'WIND CALM',
     brief:
-      'Thread the canyon low and slow. Rings hang just above the river; clip a wall and the hull pays for it.',
+      'Thread the canyon low and slow — rings hang just above the river.',
   },
   {
     id: 'coast',
@@ -59,8 +61,10 @@ export const COURSES = [
     fuelMul: 1.0,
     wall: 'islands', // scattered islands rising from the sea
     ceiling: 470,
+    difficulty: 'ISLAND HOPS',
+    windLabel: 'WIND CROSS',
     brief:
-      'Hop the islands by beacon light. The sea breeze pushes you sideways — hold your line through each ring.',
+      'Hop the islands by beacon light; the sea breeze pushes you sideways.',
   },
   {
     id: 'summit',
@@ -72,8 +76,10 @@ export const COURSES = [
     fuelMul: 1.35,
     wall: 'peaks', // high mountain ridges, high rings
     ceiling: 520,
+    difficulty: 'HIGH & THIRSTY',
+    windLabel: 'WIND CALM',
     brief:
-      'Climb high and stay there. Thin air drinks fuel, so fly clean and fast — the lake is a long way off.',
+      'Climb high and stay there. Thin air drinks fuel — fly clean and fast.',
   },
 ];
 

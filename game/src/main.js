@@ -76,7 +76,7 @@ const input = createInput(canvas, {
     audio.unlock();
     if (state.status === STATUS.TITLE) {
       // Course cards: three columns across the middle of the screen.
-      if (ny > 0.33 && ny < 0.68) {
+      if (ny > 0.33 && ny < 0.70) {
         const col = Math.floor(nx * 3);
         startCourse(Math.max(0, Math.min(2, col)));
       }
@@ -116,7 +116,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Screenshot mode: ?shot=cover|start|landing&seed=1 stages a real played
+// Screenshot mode: ?shot=cover|courses|landing|coast stages a real played
 // scene and freezes it, so the cover is a frame the game itself produced.
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');

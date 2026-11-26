@@ -33,9 +33,9 @@ function ridgePoints(seed, count, base, amp, width) {
 function drawRidge(ctx, pts, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-10, 730);
+  ctx.moveTo(pts[0].x, 730);
   for (const p of pts) ctx.lineTo(p.x, p.y);
-  ctx.lineTo(1290, 730);
+  ctx.lineTo(pts[pts.length - 1].x, 730);
   ctx.closePath();
   ctx.fill();
 }
@@ -50,7 +50,9 @@ export function createRenderer(canvas) {
     const px = state.x;
     const py = state.y;
     const camX = Math.max(0, px - 400);
-    const camY = Math.max(-230, Math.min(-8, py - 380));
+    // camBias lets a staged cover look down more (plane lower in frame, the
+    // lagoon water visible at the bottom) instead of centring the plane.
+    const camY = Math.max(-230, Math.min(-8, py - (state.camBias || 380)));
     return { x: camX, y: camY };
   }
 
@@ -59,15 +61,28 @@ export function createRenderer(canvas) {
     const H = VIEW.height;
     const m = state.mission;
     if (m !== lastMission) {
-      ridgeFar = ridgePoints(m.course.seed + 101, 24, 470, 150, W);
-      ridgeMid = ridgePoints(m.course.seed + 202, 20, 520, 110, W);
+      // Ridges span past the frame edges so a zoomed camera never sees a gap.
+      ridgeFar = ridgePoints(m.course.seed + 101, 24, 470, 150, W + 600);
+      ridgeMid = ridgePoints(m.course.seed + 202, 20, 520, 110, W + 600);
+      ridgeFar.forEach((p) => { p.x -= 300; });
+      ridgeMid.forEach((p) => { p.x -= 300; });
       lastMission = m;
     }
     const cam = camera(state);
 
-    // Sky + sun.
+    // Cover zoom: staged shots may pull the camera closer (state.zoom > 1)
+    // so the plane reads big in the frame; normal play stays at 1.
+    const z = state.zoom || 1;
+    const px = state.x - cam.x;
+    const py = state.y - cam.y;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(z, z);
+    ctx.translate(-px, -py);
+
+    // Sky + sun (oversized so the zoom never shows an unpainted edge).
     ctx.fillStyle = skyGradient(ctx, H);
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(-400, -400, W + 800, H + 800);
     const sunX = 980 - cam.x * 0.05;
     const sunY = 330 - cam.y * 0.05;
     const glow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 260);
@@ -130,6 +145,21 @@ export function createRenderer(canvas) {
       const y = groundAt(m.ground, m.step, x);
       if (x === startX) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Beach rim: where the ground meets the water, a sand edge — islands get
+    // a shoreline and the lagoon shores read as coastline, not black cut-out.
+    ctx.strokeStyle = 'rgba(232, 201, 138, 0.95)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    let pen = false;
+    for (let x = startX; x <= endX; x += 10) {
+      const y = groundAt(m.ground, m.step, x);
+      if (y > WORLD.waterY - 26 && y < WORLD.waterY - 2) {
+        if (!pen) { ctx.moveTo(x, y); pen = true; }
+        else ctx.lineTo(x, y);
+      } else pen = false;
     }
     ctx.stroke();
 
@@ -197,6 +227,7 @@ export function createRenderer(canvas) {
     // The plane.
     drawPlane(ctx, state.x, state.y, state.pitch, state.throttle, time);
     ctx.restore();
+    ctx.restore(); // close the cover zoom
 
     // Next-ring arrow when the next ring is off-screen.
     const next = m.rings.find((r) => !r.hit);
@@ -235,37 +266,45 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#ffd76a';
     ctx.font = 'bold 64px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('GOLDEN HOUR MAIL', VIEW.width / 2, 128);
+    ctx.fillText('GOLDEN HOUR MAIL', VIEW.width / 2, 116);
     ctx.fillStyle = '#f0e6d2';
     ctx.font = '22px sans-serif';
-    ctx.fillText('A seaplane airmail run — twelve golden rings, then a rated landing.', VIEW.width / 2, 168);
+    ctx.fillText('A seaplane airmail run — twelve golden rings, then a rated landing.', VIEW.width / 2, 154);
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText('3 COURSES  ·  36 GOLDEN RINGS  ·  3 LAGOONS  ·  FUEL & HULL STAKES  ·  LANDINGS RATED S / A / B / C', VIEW.width / 2, 190);
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#cbb98f';
-    ctx.fillText('Fly with W/S or ↑/↓ to climb and dive · A/D or ←/→ throttle · P pause · Mouse: click a course', VIEW.width / 2, 198);
+    ctx.fillText('Fly with W/S or ↑/↓ to climb and dive · A/D or ←/→ throttle · P pause · R retry · Mouse: click a course', VIEW.width / 2, 218);
     const cw = 330;
     const gap = 24;
     const total = cw * 3 + gap * 2;
     const x0 = (VIEW.width - total) / 2;
     courses.forEach((c, i) => {
       const x = x0 + i * (cw + gap);
-      panel(ctx, x, 240, cw, 250);
+      panel(ctx, x, 246, cw, 252);
       ctx.fillStyle = '#ffd76a';
       ctx.font = 'bold 26px sans-serif';
-      ctx.fillText(`${i + 1}`, x + cw / 2, 282);
+      ctx.fillText(`${i + 1}`, x + cw / 2, 286);
       ctx.fillStyle = '#f0e6d2';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(c.name, x + cw / 2, 316);
+      ctx.fillText(c.name, x + cw / 2, 320);
       ctx.font = '15px sans-serif';
       ctx.fillStyle = '#cbb98f';
-      wrapText(ctx, c.tagline, x + cw / 2, 344, cw - 36, 20);
-      wrapText(ctx, c.brief, x + cw / 2, 404, cw - 36, 20);
+      wrapText(ctx, c.tagline, x + cw / 2, 348, cw - 36, 20);
+      ctx.fillStyle = '#ffd76a';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(`${c.difficulty} · ${c.windLabel}`, x + cw / 2, 398);
+      ctx.fillStyle = '#cbb98f';
+      ctx.font = '15px sans-serif';
+      wrapText(ctx, c.brief, x + cw / 2, 424, cw - 36, 19);
       ctx.fillStyle = '#7fd4a8';
       ctx.font = 'bold 14px sans-serif';
-      ctx.fillText(`${c.rings} RINGS · FUEL ×${c.fuelMul}`, x + cw / 2, 462);
+      ctx.fillText(`${c.rings} RINGS · FUEL ×${c.fuelMul} · CEILING ${c.ceiling} FT`, x + cw / 2, 488);
     });
     ctx.fillStyle = '#f0e6d2';
     ctx.font = '15px sans-serif';
-    ctx.fillText('Pick a course to start the sortie. Landings are rated — smooth, on fuel, every ring.', VIEW.width / 2, 540);
+    ctx.fillText('Press 1, 2 or 3 — or click a card — to start the sortie. Smooth, on fuel, every ring: that is an S.', VIEW.width / 2, 540);
     ctx.textAlign = 'left';
   }
 
@@ -313,9 +352,12 @@ export function createRenderer(canvas) {
       `Score: ${state.score}`,
     ];
     rows.forEach((r, i) => ctx.fillText(r, 640, 362 + i * 28));
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText(`${state.mission.course.name.toUpperCase()} · ${state.mission.course.difficulty}`, 640, 510);
     ctx.fillStyle = '#cbb98f';
     ctx.font = '15px sans-serif';
-    ctx.fillText('R — fly again · T — choose another course', 640, 528);
+    ctx.fillText('R — fly again · T — choose another course', 640, 536);
     ctx.textAlign = 'left';
   }
 
